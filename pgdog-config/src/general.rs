@@ -247,6 +247,19 @@ pub struct General {
     #[serde(default)]
     pub read_write_split: ReadWriteSplit,
 
+    /// Additional SQL functions whose calls must be routed as writes.
+    ///
+    /// Names are matched exactly against parsed SQL identifiers. An unqualified
+    /// name matches that function in any schema; a schema-qualified name matches
+    /// only that schema. Unquoted SQL identifiers are folded to lowercase by
+    /// PostgreSQL. Regular expressions are not supported.
+    ///
+    /// This list extends, rather than replaces, built-in write function detection.
+    ///
+    /// _Default:_ `[]`
+    #[serde(default)]
+    pub write_function_list: Vec<String>,
+
     /// Path to the TLS certificate PgDog will use to setup TLS connections with clients.
     ///
     /// <https://docs.pgdog.dev/configuration/pgdog.toml/general/#tls_certificate>
@@ -938,6 +951,7 @@ impl Default for General {
             load_balancing_strategy: Self::load_balancing_strategy(),
             read_write_strategy: Self::read_write_strategy(),
             read_write_split: Self::read_write_split(),
+            write_function_list: Vec::new(),
             tls_certificate: Self::tls_certificate(),
             tls_private_key: Self::tls_private_key(),
             tls_client_required: bool::default(),
@@ -1647,6 +1661,19 @@ impl General {
 mod tests {
     use super::*;
     use crate::test_utils::*;
+
+    #[test]
+    fn test_write_function_list_config() {
+        let defaults: General = toml::from_str("").expect("empty config is valid");
+        assert!(defaults.write_function_list.is_empty());
+        let configured: General =
+            toml::from_str(r#"write_function_list = ["pg_notify", "app.publish"]"#)
+                .expect("function list is valid");
+        assert_eq!(
+            configured.write_function_list,
+            vec!["pg_notify", "app.publish"]
+        );
+    }
 
     #[test]
     fn test_prepared_statements_ttl_defaults() {

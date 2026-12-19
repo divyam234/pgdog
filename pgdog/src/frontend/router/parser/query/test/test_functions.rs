@@ -4,6 +4,71 @@ use super::setup::*;
 use crate::frontend::router::parser::Shard;
 
 #[test]
+fn test_configured_write_functions() {
+    let mut config = (*crate::config::config()).clone();
+    config.config.general.write_function_list =
+        vec!["pg_notify".into(), "app.publish".into(), "MixedCase".into()];
+
+    for (query, writes) in [
+        ("SELECT pg_notify('events', 'changed')", true),
+        ("SELECT pg_catalog.pg_notify('events', 'changed')", true),
+        ("SELECT PG_NOTIFY('events', 'changed')", true),
+        ("SELECT app.publish()", true),
+        ("SELECT other.publish()", false),
+        ("SELECT publish()", false),
+        ("SELECT \"MixedCase\"()", true),
+        ("SELECT mixedcase()", false),
+        ("SELECT length('read only')", false),
+        ("SELECT nextval('sequence')", true),
+        ("SELECT setval('sequence', 1)", true),
+        ("SELECT (SELECT pg_notify('events', 'changed'))", true),
+        ("SELECT 1 WHERE app.publish() IS NOT NULL", true),
+        (
+            "WITH event AS (SELECT app.publish()) SELECT * FROM event",
+            true,
+        ),
+    ] {
+        let mut test = QueryParserTest::new_with_config(&config);
+        let command = test.execute(vec![Query::new(query).into()]);
+        assert_eq!(command.route().is_write(), writes, "{query}");
+    }
+}
+
+#[test]
+fn test_configured_write_function_prepared() {
+    let mut config = (*crate::config::config()).clone();
+    config.config.general.write_function_list = vec!["pg_notify".into()];
+    let mut test = QueryParserTest::new_with_config(&config);
+    let command = test.execute(vec![
+        Parse::named("notify", "SELECT pg_notify($1, $2)").into(),
+        Bind::new_params(
+            "notify",
+            &[
+                crate::net::bind::Parameter {
+                    len: 6,
+                    data: Bytes::from_static(b"events"),
+                },
+                crate::net::bind::Parameter {
+                    len: 7,
+                    data: Bytes::from_static(b"changed"),
+                },
+            ],
+        )
+        .into(),
+    ]);
+    assert!(command.route().is_write());
+}
+
+#[test]
+fn test_empty_write_function_list_preserves_routing() {
+    let mut config = (*crate::config::config()).clone();
+    config.config.general.write_function_list.clear();
+    let mut test = QueryParserTest::new_with_config(&config);
+    let command = test.execute(vec![Query::new("SELECT app.publish()").into()]);
+    assert!(!command.route().is_write());
+}
+
+#[test]
 fn test_write_function_advisory_lock() {
     let mut test = QueryParserTest::new();
 

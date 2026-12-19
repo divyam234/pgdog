@@ -594,6 +594,8 @@ impl<'a, 'b: 'a> StatementParser<'a, 'b> {
                     let behavior = function.behavior();
                     walk.cross_shard |= behavior.cross_shard;
                     walk.mutates |= behavior.writes;
+                    walk.mutates |=
+                        function.matches_write_function(&self.schema.write_function_list);
                 }
                 let column_index = walk
                     .projection

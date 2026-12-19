@@ -36,6 +36,17 @@ impl<'a> Function<'a> {
         }
     }
 
+    pub(crate) fn matches_write_function(&self, functions: &[String]) -> bool {
+        functions.iter().any(|name| {
+            name == self.name
+                || self.schema.is_some_and(|schema| {
+                    name.strip_prefix(schema)
+                        .and_then(|suffix| suffix.strip_prefix('.'))
+                        == Some(self.name)
+                })
+        })
+    }
+
     pub(crate) fn extract_func_call(node: Node<'a>) -> Option<&'a nodes::FuncCall> {
         match node {
             Node::FuncCall(func) => Some(func),

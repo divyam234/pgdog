@@ -146,6 +146,8 @@ impl Default for Cluster {
 /// Sharding configuration from the cluster.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ShardingSchema {
+    /// Additional functions routed to the primary.
+    pub(crate) write_function_list: Vec<String>,
     /// Number of shards.
     pub(crate) shards: usize,
     /// Sharded tables.
@@ -199,6 +201,7 @@ pub(crate) struct ClusterConfig<'a> {
     rw_strategy: ReadWriteStrategy,
     rw_split: ReadWriteSplit,
     load_balancer: LoadBalancerConfig,
+    write_function_list: &'a [String],
     schema_admin: bool,
     cross_shard_disabled: bool,
     two_pc: bool,
@@ -265,6 +268,7 @@ impl<'a> ClusterConfig<'a> {
             multi_tenant,
             rw_strategy: general.read_write_strategy,
             rw_split: user.read_write_split.unwrap_or(general.read_write_split),
+            write_function_list: &general.write_function_list,
             load_balancer: user.load_balancer.or(&config.load_balancer),
             schema_admin: user.schema_admin,
             cross_shard_disabled: user
@@ -320,6 +324,7 @@ impl Cluster {
             rw_strategy,
             rw_split,
             load_balancer,
+            write_function_list,
             schema_admin,
             cross_shard_disabled,
             two_pc,
@@ -390,6 +395,7 @@ impl Cluster {
             passwords,
             pooler_mode,
             sharding_schema: ShardingSchema {
+                write_function_list: write_function_list.to_vec(),
                 shards: shards.len(),
                 tables: sharded_tables,
                 schemas: sharded_schemas,
@@ -922,6 +928,7 @@ mod test {
 
             Cluster {
                 sharding_schema: ShardingSchema {
+                    write_function_list: config.config.general.write_function_list.clone(),
                     shards: shards.len(),
                     tables: sharded_tables,
                     schemas: ShardedSchemas::new(vec![
@@ -1004,6 +1011,7 @@ mod test {
                     config.config.general.query_parser,
                 ),
                 sharding_schema: ShardingSchema {
+                    write_function_list: config.config.general.write_function_list.clone(),
                     shards: 1,
                     rewrite: config.config.rewrite.clone(),
                     ..Default::default()
