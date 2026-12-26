@@ -338,7 +338,7 @@ impl QueryEngine {
             Command::Split(queries) => return Ok(Self::build_simple_split(queries)),
         }
 
-        self.hooks.after_execution(context)?;
+        self.hooks.after_execution(context);
 
         if context.in_error() {
             self.backend.mirror_clear();
@@ -353,7 +353,7 @@ impl QueryEngine {
         Ok(QueryEngineResult::Done(context.transaction()))
     }
 
-    fn update_stats(&mut self, context: &mut QueryEngineContext<'_>) {
+    fn update_stats(&mut self, context: &QueryEngineContext<'_>) {
         let state = if self.backend.has_more_messages() {
             State::Active
         } else {

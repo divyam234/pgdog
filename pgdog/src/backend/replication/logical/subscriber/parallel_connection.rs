@@ -44,7 +44,7 @@ pub(crate) struct ParallelConnection {
 
 impl ParallelConnection {
     // Queue up message to server.
-    pub(crate) async fn send_one(&mut self, message: &ProtocolMessage) -> Result<(), Error> {
+    pub(crate) async fn send_one(&self, message: &ProtocolMessage) -> Result<(), Error> {
         self.tx
             .send(ParallelMessage::ProtocolMessage(message.clone()))
             .await
@@ -67,7 +67,7 @@ impl ParallelConnection {
     }
 
     // Request server connection performs socket flush.
-    pub(crate) async fn flush(&mut self) -> Result<(), Error> {
+    pub(crate) async fn flush(&self) -> Result<(), Error> {
         self.tx
             .send(ParallelMessage::Flush)
             .await
@@ -82,7 +82,7 @@ impl ParallelConnection {
     }
 
     // Move server connection into its own Tokio task.
-    pub(crate) fn new(server: Server) -> Result<Self, Error> {
+    pub(crate) fn new(server: Server) -> Self {
         // Ideally we don't hardcode these. PgDog
         // can use a lot of memory if this is high.
         let (tx1, rx1) = channel(4096);
@@ -103,12 +103,12 @@ impl ParallelConnection {
             Ok::<(), Error>(())
         });
 
-        Ok(Self {
+        Self {
             address,
             tx: tx1,
             rx: rx2,
             stop,
-        })
+        }
     }
 
     // Get the connection back from the async task. This will
@@ -219,7 +219,7 @@ mod test {
     #[tokio::test]
     async fn test_parallel_connection() {
         let server = test_server().await;
-        let mut parallel = ParallelConnection::new(server).unwrap();
+        let mut parallel = ParallelConnection::new(server);
 
         parallel
             .send_one(&Parse::named("test", "SELECT $1::bigint").into())

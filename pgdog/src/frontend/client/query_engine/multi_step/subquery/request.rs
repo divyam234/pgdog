@@ -8,7 +8,10 @@ use crate::{
         ClientRequest,
         client::query_engine::{
             QueryEngine, QueryEngineContext,
-            multi_step::{self, Error, SubqueryMulti},
+            multi_step::{
+                self, Error, SubqueryMulti, error::SubqueryError,
+                subquery::recursive_cte::has_select_with_limit_or_aggregate,
+            },
         },
         router::parser::{
             AstContext, Cache,
@@ -48,6 +51,18 @@ impl<'a> SubqueryMulti<'a> {
             match rewrite_result {
                 Some(rewrite_result @ RewriteResult::InPlace { .. }) => {
                     let cluster = engine.backend.cluster()?;
+
+                    if self.is_sending_recursive_member
+                        && client_request
+                            .route
+                            .as_ref()
+                            .is_some_and(|route| route.is_cross_shard())
+                        && let Some(ast) = client_request.ast.as_ref()
+                        && let Some(statement) = ast.ast.stmts().next()
+                        && has_select_with_limit_or_aggregate(statement, &cluster.schema())
+                    {
+                        return Err(Error::Subquery(SubqueryError::RecursiveCteWithLimit));
+                    }
                     projection::finalize_after_route(
                         &mut client_request,
                         &cluster.schema(),
@@ -147,7 +162,7 @@ impl<'a> SubqueryMulti<'a> {
             // enabled, then INSERTs will still fail with
             // INSERT SELECT FROM. Maybe we override INSERT split
             // if subqueries are enabled in that case
-            Box::pin(engine.execute(context, &mut client_request, rewrite_result))
+            Box::pin(engine.execute(context, &client_request, rewrite_result))
                 .await
                 .unwrap();
 
@@ -157,7 +172,7 @@ impl<'a> SubqueryMulti<'a> {
 
     async fn form_client_request(
         &self,
-        engine: &mut QueryEngine,
+        engine: &QueryEngine,
         statement: StatementToSend,
         context: &mut QueryEngineContext<'_>,
         is_subquery: bool,
@@ -182,7 +197,6 @@ impl<'a> SubqueryMulti<'a> {
                 let old_bind_param = self
                     .current_level_bind
                     .parameter(number as usize - 1)
-                    .unwrap()
                     .unwrap();
 
                 bind.push_param(old_bind_param.parameter().clone(), old_bind_param.format());

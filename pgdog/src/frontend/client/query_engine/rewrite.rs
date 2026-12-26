@@ -7,7 +7,7 @@ use crate::parameters::KnownParameter;
 impl QueryEngine {
     /// Rewrite extended protocol messages.
     pub(super) fn rewrite_extended(
-        &mut self,
+        &self,
         context: &mut QueryEngineContext<'_>,
         client_messages: &mut [ProtocolMessage],
     ) -> Result<(), PreparedStatementError> {
@@ -38,7 +38,7 @@ impl QueryEngine {
             return Ok(());
         }
 
-        if let Some(query) = client_request.query()? {
+        if let Some(query) = client_request.query() {
             let timestamps = context.timestamps();
             let cluster = self.backend.cluster()?;
             let ast_ctx = AstContext::from_cluster(cluster, context.params, timestamps);

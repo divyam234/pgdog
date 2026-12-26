@@ -26,9 +26,7 @@ impl QueryEngine {
     pub(super) async fn execute(
         &mut self,
         context: &mut QueryEngineContext<'_>,
-        // FIXME(sage): `mut` only used to set the route on same shard insert split. Should be done
-        // earlier
-        client_request: &mut ClientRequest,
+        client_request: &ClientRequest,
         query_planner: Option<RewriteResult>,
     ) -> Result<(), Error> {
         // Check that we're not in a transaction error state.
@@ -127,7 +125,7 @@ impl QueryEngine {
     async fn client_server_exchange(
         &mut self,
         context: &mut QueryEngineContext<'_>,
-        client_request: &mut ClientRequest,
+        client_request: &ClientRequest,
         rewrite_result: Option<RewriteResult>,
     ) -> Result<(), Error> {
         match rewrite_result {
@@ -335,7 +333,7 @@ impl QueryEngine {
             }
         }
 
-        self.hooks.on_server_message(context, &message)?;
+        self.hooks.on_server_message(context, &message);
 
         Ok(())
     }
@@ -587,7 +585,7 @@ impl QueryEngine {
         // until client disconnects. We don't want this check to trigger on queries that we think
         // should be cross-shard (e.g. BEGIN, COMMIT) but aren't really.
         if connected_shards == 0 || connected_shards > 1 {
-            let query = client_request.query()?;
+            let query = client_request.query();
             self.error_response(
                 context,
                 client_request,
@@ -607,7 +605,7 @@ impl QueryEngine {
 
     fn two_pc_check(
         &mut self,
-        context: &mut QueryEngineContext<'_>,
+        context: &QueryEngineContext<'_>,
         client_request: &ClientRequest,
     ) -> Result<(), Error> {
         let enabled = self
@@ -663,7 +661,7 @@ impl QueryEngine {
     ) -> Result<(), Error> {
         // Attach query context.
         if error.detail.is_none() {
-            let query = client_request.query()?.map(|q| q.query().to_owned());
+            let query = client_request.query().map(|q| q.query().to_owned());
             error.detail = Some(query.unwrap_or_default());
         }
 
@@ -678,7 +676,7 @@ impl QueryEngine {
     ) -> Result<(), Error> {
         error!("{:?} [{:?}]", error.message, context.stream.peer_addr());
 
-        self.hooks.on_engine_error(context, &error)?;
+        self.hooks.on_engine_error(context, &error);
 
         let bytes_sent = context
             .stream

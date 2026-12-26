@@ -21,22 +21,23 @@ impl<'a> Rewrite<'a> {
     /// Rewrite a message if needed.
     pub(crate) fn rewrite(&mut self, message: &mut ProtocolMessage) -> Result<(), Error> {
         match message {
-            ProtocolMessage::Bind(bind) => Ok(self.bind(bind)?),
-            ProtocolMessage::Describe(describe) => Ok(self.describe(describe)?),
-            ProtocolMessage::Parse(parse) => Ok(self.parse(parse)?),
-            ProtocolMessage::Close(close) => Ok(self.close(close)?),
-            _ => Ok(()),
+            ProtocolMessage::Bind(bind) => self.bind(bind)?,
+            ProtocolMessage::Describe(describe) => self.describe(describe)?,
+            ProtocolMessage::Parse(parse) => self.parse(parse),
+            ProtocolMessage::Close(close) => self.close(close),
+            _ => (),
         }
-    }
 
-    /// Rewrite Parse message.
-    fn parse(&mut self, parse: &mut Parse) -> Result<(), Error> {
-        self.statements.insert(parse);
         Ok(())
     }
 
+    /// Rewrite Parse message.
+    fn parse(&mut self, parse: &mut Parse) {
+        self.statements.insert(parse);
+    }
+
     /// Rerwrite Bind message.
-    fn bind(&mut self, bind: &mut Bind) -> Result<(), Error> {
+    fn bind(&self, bind: &mut Bind) -> Result<(), Error> {
         let name = self.statements.name(bind.statement());
         if let Some(name) = name {
             bind.rename(name);
@@ -48,7 +49,7 @@ impl<'a> Rewrite<'a> {
     }
 
     /// Rewrite Describe message.
-    fn describe(&mut self, describe: &mut Describe) -> Result<(), Error> {
+    fn describe(&self, describe: &mut Describe) -> Result<(), Error> {
         if describe.is_portal() {
             Ok(())
         } else {
@@ -66,11 +67,10 @@ impl<'a> Rewrite<'a> {
     ///
     /// Portals have their own name space, so a portal Close can carry the
     /// name of a prepared statement we still need.
-    fn close(&mut self, close: &Close) -> Result<(), Error> {
+    fn close(&mut self, close: &Close) {
         if close.is_statement() {
             self.statements.close(close.name());
         }
-        Ok(())
     }
 }
 

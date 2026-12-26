@@ -54,10 +54,10 @@ impl NDFunction {
     ) -> Result<(String, Vec<u8>), Error> {
         let formatted_string = match self.nd_function_type {
             NDFunctionType::TimeFunction(tf) => {
-                tf.formatted_time(&self.column_type, timestamps, timezone_param)
+                tf.formatted_time(&self.column_type, timestamps, timezone_param)?
             }
             NDFunctionType::UUIDFunction(uuid) => uuid.format(),
-        }?;
+        };
 
         let binary = formatted_string.as_bytes().to_vec();
         Ok((formatted_string, binary))
@@ -329,7 +329,7 @@ impl StatementRewrite<'_> {
             );
 
             let Some((relation, cols, not_covered_cols)) =
-                nd_rewrite.rewrite.find_not_used_cols(&mut stmt, mem)
+                nd_rewrite.rewrite.find_not_used_cols(&stmt, mem)
             else {
                 return Ok(());
             };
@@ -392,7 +392,7 @@ impl StatementRewrite<'_> {
     /// Fetch the list of columns that are DEFAULT (and not already covered)
     fn find_not_used_cols<'mem, 'mutref>(
         &self,
-        stmt: &mut NodeMut<'mem, 'mutref>,
+        stmt: &NodeMut<'mem, 'mutref>,
         mem: MemoryToken<'mem>,
     ) -> Option<(Relation, Unique<'mem, &'mem NodeList>, Vec<String>)> {
         let Node::InsertStmt(insert_stmt) = stmt.as_ref() else {
